@@ -80,6 +80,9 @@ class UserServiceTest {
     @Mock
     private UserChildMapper userChildMapper;
 
+    @Mock
+    private UserSupportService userSupportService;
+
     @InjectMocks
     private UserService userService;
 
@@ -489,6 +492,7 @@ class UserServiceTest {
         UserProfileResponse result =
                 userService.getProfile(userId);
 
+        verify(userSupportService).getAll(userId);
         assertEquals(expected, result);
 
         verify(userRepository)
@@ -542,6 +546,7 @@ class UserServiceTest {
                 );
 
         User user = new User();
+        user.setUserId(userId);
 
         Region region =
                 createRegion(regionId);
@@ -632,6 +637,7 @@ class UserServiceTest {
         );
 
         User user = new User();
+        user.setUserId(userId);
 
         Region region =
                 createRegion(regionId);

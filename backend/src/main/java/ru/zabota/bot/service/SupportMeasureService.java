@@ -15,7 +15,9 @@ import ru.zabota.bot.repository.SupportMeasureRepository;
 import ru.zabota.bot.repository.SupportNpaRepository;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /*
  * Сервис для работы с мерами социальной поддержки.
@@ -120,9 +122,21 @@ public class SupportMeasureService {
 
     @Transactional(readOnly = true)
     public List<SupportMeasureResponse> getAll() {
-        return supportMeasureRepository.findAll()
-                .stream()
-                .map(this::toResponseWithNpa)
+        List<SupportMeasure> measures = supportMeasureRepository.findAll();
+        if (measures.isEmpty()) {
+            return List.of();
+        }
+
+        Map<UUID, List<Npa>> documents = supportNpaRepository.findAll().stream()
+                .collect(Collectors.groupingBy(
+                        link -> link.getId().getSupportId(),
+                        Collectors.mapping(SupportNpa::getNpa, Collectors.toList())
+                ));
+
+        return measures.stream()
+                .map(measure -> supportMeasureMapper.toResponse(
+                        measure, documents.getOrDefault(measure.getSupportId(), List.of())
+                ))
                 .toList();
     }
 

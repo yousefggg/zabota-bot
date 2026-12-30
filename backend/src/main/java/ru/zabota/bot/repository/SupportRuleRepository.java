@@ -1,6 +1,8 @@
 package ru.zabota.bot.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import ru.zabota.bot.entity.SupportRule;
 
 import java.util.List;
@@ -18,6 +20,14 @@ import java.util.UUID;
  */
 public interface SupportRuleRepository
         extends JpaRepository<SupportRule, UUID> {
+
+    @Query("""
+            select r from SupportRule r
+            join fetch r.operator
+            where r.support.supportId in :ids
+            order by r.conditionGroup, r.ruleId
+            """)
+    List<SupportRule> findForMatching(@Param("ids") List<UUID> ids);
 
     List<SupportRule> findAllBySupport_SupportId(
             UUID supportId

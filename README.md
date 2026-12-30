@@ -1,18 +1,51 @@
-# «Забота» — MAX Mini App + Spring Boot
+# Забота · MAX Mini App
 
-«Забота» — сервис персонального подбора мер социальной поддержки для военнослужащих, участников СВО и их семей.
+Сервис помогает военнослужащим и их семьям найти меры социальной поддержки. Пользователь заполняет анкету в MAX или браузере, получает список подходящих мер и может сохранить PDF-сводку. Результат подбора носит справочный характер.
 
-Пользователь описывает свою ситуацию через анкету: указывает семейные обстоятельства, статус военнослужащего, регион и муниципалитет, сведения о детях, жилье, здоровье, доходе и дополнительные потребности. Backend сохраняет профиль, применяет правила подбора и возвращает персональный список мер поддержки с условиями, документами, способом обращения и официальными источниками.
+**Java 21 · Spring Boot 4.1.1 · PostgreSQL · Flyway · React · MAX Bot API · Docker**
 
-Проект реализован как MAX-бот с открываемым из бота Mini App, единый web-интерфейс с REST API и PostgreSQL.
+[Backend](backend/src/main/java/ru/zabota/bot) · [Миграции](backend/src/main/resources/db/migration) · [Тесты](backend/src/test/java/ru/zabota/bot) · [OpenAPI](openapi.json) · [Примеры запросов](test-data/payloads)
 
-## Быстрый доступ
+## Мой вклад
+
+В командном проекте я отвечал за весь backend и базу данных. Спроектировал схему PostgreSQL, подготовил миграции и реализовал REST API, подбор мер, интеграцию с MAX и отправку PDF.
+
+## Как работает подбор
+
+1. [Сервис профиля](backend/src/main/java/ru/zabota/bot/service/UserService.java) проверяет данные анкеты и сохраняет сведения о семье.
+2. [Сервис подбора](backend/src/main/java/ru/zabota/bot/service/SupportMatchingService.java) проверяет сроки действия мер и муниципальные ограничения. Для оставшихся мер он загружает правила одним запросом вместе с операторами сравнения.
+3. Внутри группы должны выполниться все обязательные условия. Для детских условий нужен один ребёнок, который удовлетворяет им одновременно. Например, если правило требует школьника определённого возраста, нельзя взять возраст одного ребёнка и класс другого.
+4. Достаточно совпадения одной группы. При нескольких совпадениях приоритет получает группа с меньшим номером. Её правила могут переопределить базовую сумму меры.
+5. [Личный кабинет](backend/src/main/java/ru/zabota/bot/service/UserSupportService.java) хранит выбранные меры, статусы и заметки.
+
+## Запуск локально
+
+Создайте в корне проекта файл `.env` по образцу [.env.example](.env.example). Задайте параметры PostgreSQL и данные своего тестового бота MAX. Для одного токена запускайте только один экземпляр Long Polling.
+
+```bash
+docker compose up -d --build
+docker compose ps
+curl http://localhost:8080/api/regions
+```
+
+[Приложение](http://localhost:8080) · [Swagger UI](http://localhost:8080/swagger-ui/index.html)
+
+Для тестов backend нужны JDK 21 и Docker для Testcontainers. В каталоге `backend` выполните `./mvnw test` или `mvnw.cmd test` в Windows.
+
+> В MVP нет полноценной пользовательской JWT-аутентификации. Для демонстрации используйте вымышленные данные. Подача заявлений в государственные системы не выполняется.
+
+## Материалы хакатона
+
+[Командный репозиторий](https://github.com/v1ewzz/zabota-bot) · [Версия v1.0-hackathon](https://github.com/yousefggg/zabota-bot/tree/v1.0-hackathon)
+
+<details>
+<summary>Расширенная документация, условия демонстрации и материалы проверки API</summary>
 
 - MAX-бот: https://max.ru/t812_hakaton_max_bot
 - Рабочее web-приложение и публичный API: https://zabota-bot-viewzz.amvera.io/
-- GitHub: https://github.com/v1ewzz/zabota-bot
-- OpenAPI 3.1: https://github.com/v1ewzz/zabota-bot/blob/main/openapi.json
-- DATA-API: https://github.com/v1ewzz/zabota-bot/blob/main/DATA-API.yaml
+- Командный репозиторий — https://github.com/v1ewzz/zabota-bot
+- OpenAPI 3.1: https://github.com/yousefggg/zabota-bot/blob/main/openapi.json
+- DATA-API: https://github.com/yousefggg/zabota-bot/blob/main/DATA-API.yaml
 
 ## 1. Назначение решения
 
@@ -1090,6 +1123,8 @@ HTTP-контракта). Единственный параметр для см�
 
 - MAX-бот: https://max.ru/t812_hakaton_max_bot
 - Рабочая версия: https://zabota-bot-viewzz.amvera.io/
-- GitHub: https://github.com/v1ewzz/zabota-bot
-- OpenAPI: https://github.com/v1ewzz/zabota-bot/blob/main/openapi.json
-- DATA-API: https://github.com/v1ewzz/zabota-bot/blob/main/DATA-API.yaml
+- Командный репозиторий — https://github.com/v1ewzz/zabota-bot
+- OpenAPI: https://github.com/yousefggg/zabota-bot/blob/main/openapi.json
+- DATA-API: https://github.com/yousefggg/zabota-bot/blob/main/DATA-API.yaml
+
+</details>
