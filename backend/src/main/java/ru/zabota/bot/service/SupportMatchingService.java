@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -123,7 +124,7 @@ public class SupportMatchingService {
         Set<UUID> activeMunicipalitySupportIds =
                 getActiveMunicipalitySupportIds(request.getMunicipalityId());
 
-        List<SupportMeasureShortResponse> measures =
+        List<SupportMeasure> available =
                 supportMeasureRepository.findAll()
                         .stream()
                         .filter(measure ->
@@ -133,9 +134,17 @@ public class SupportMatchingService {
                                         activeMunicipalitySupportIds
                                 )
                         )
-                        .map(measure ->
-                                matchMeasure(measure, context)
-                        )
+                        .toList();
+
+        List<UUID> ids = available.stream().map(SupportMeasure::getSupportId).toList();
+        Map<UUID, List<SupportRule>> rulesByMeasure = ids.isEmpty()
+                ? Map.of()
+                : supportRuleRepository.findForMatching(ids).stream()
+                        .collect(Collectors.groupingBy(rule -> rule.getSupport().getSupportId()));
+
+        List<SupportMeasureShortResponse> measures = available.stream()
+                        .map(measure -> matchMeasure(measure, context,
+                                rulesByMeasure.getOrDefault(measure.getSupportId(), List.of())))
                         .filter(MatchResult::matched)
                         .map(result ->
                                 toResponse(
@@ -291,14 +300,9 @@ public class SupportMatchingService {
 
     private MatchResult matchMeasure(
             SupportMeasure measure,
-            MatchingContext context
+            MatchingContext context,
+            List<SupportRule> rules
     ) {
-        List<SupportRule> rules =
-                supportRuleRepository
-                        .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                                measure.getSupportId()
-                        );
-
         if (rules.isEmpty()) {
             return new MatchResult(
                     true,
@@ -310,7 +314,7 @@ public class SupportMatchingService {
         Map<Integer, List<SupportRule>> groups =
                 rules.stream()
                         .collect(Collectors.groupingBy(
-                                SupportRule::getConditionGroup
+                                SupportRule::getConditionGroup, TreeMap::new, Collectors.toList()
                         ));
 
         for (List<SupportRule> groupRules : groups.values()) {
@@ -344,6 +348,7 @@ public class SupportMatchingService {
                 .toList();
 
         List<SupportRule> childRules = rules.stream()
+                .filter(SupportRule::isRequired)
                 .filter(rule ->
                         isChildParameter(rule.getParameter())
                 )
@@ -367,7 +372,6 @@ public class SupportMatchingService {
                 .stream()
                 .anyMatch(child ->
                         childRules.stream()
-                                .filter(SupportRule::isRequired)
                                 .allMatch(rule ->
                                         matchesChildRule(
                                                 rule,
