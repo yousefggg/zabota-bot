@@ -136,10 +136,7 @@ class SupportMatchingServiceTest {
                 ArgumentMatchers.anySet()
         )).thenReturn(List.of(militaryStatus));
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(List.of(rule));
 
         SupportSearchRequest request = baseRequest();
@@ -204,10 +201,7 @@ class SupportMatchingServiceTest {
                 ArgumentMatchers.anySet()
         )).thenReturn(List.of(militaryStatus));
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(List.of(rule));
 
         SupportSearchRequest request = baseRequest();
@@ -295,10 +289,7 @@ class SupportMatchingServiceTest {
                 ArgumentMatchers.anySet()
         )).thenReturn(List.of(educationLevel));
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(
                         List.of(
                                 educationRule,
@@ -365,10 +356,7 @@ class SupportMatchingServiceTest {
 
         stubBaseDependencies(region, measure);
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(List.of(rule));
 
         SupportSearchRequest request = baseRequest();
@@ -429,10 +417,7 @@ class SupportMatchingServiceTest {
 
         stubBaseDependencies(region, measure);
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(
                         List.of(
                                 injuryRule,
@@ -497,10 +482,7 @@ class SupportMatchingServiceTest {
 
         stubBaseDependencies(region, measure);
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(
                         List.of(
                                 injuryRule,
@@ -564,10 +546,7 @@ class SupportMatchingServiceTest {
 
         stubBaseDependencies(region, measure);
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(
                         List.of(
                                 firstGroup,
@@ -616,10 +595,7 @@ class SupportMatchingServiceTest {
 
         stubBaseDependencies(region, measure);
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(List.of(rule));
 
         SupportSearchRequest request = baseRequest();
@@ -669,10 +645,7 @@ class SupportMatchingServiceTest {
 
         stubBaseDependencies(region, measure);
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(List.of(optionalRule));
 
         SupportSearchRequest request = baseRequest();
@@ -699,10 +672,7 @@ class SupportMatchingServiceTest {
 
         stubBaseDependencies(region, measure);
 
-        when(supportRuleRepository
-                .findAllBySupport_SupportIdOrderByConditionGroupAsc(
-                        measure.getSupportId()
-                ))
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
                 .thenReturn(List.of());
 
         SupportSearchResponse response =
@@ -780,6 +750,50 @@ class SupportMatchingServiceTest {
                 BadRequestException.class,
                 () -> service.search(request)
         );
+    }
+
+    @Test
+    void optionalChildRuleDoesNotRequireChildren() {
+        SupportMeasure measure = createMeasure("Optional child", BigDecimal.TEN);
+        stubBaseDependencies(createRegion(), measure);
+        SupportRule optional = rule(measure, dictionary(UUID.randomUUID(), "EQUALS"),
+                "child.grade", "NUMBER", null, null, "3", 1, false, null);
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
+                .thenReturn(List.of(optional));
+
+        assertEquals(1, service.search(baseRequest()).getMeasures().size());
+    }
+
+    @Test
+    void loadsRulesOnceAndKeepsMeasuresWithoutRules() {
+        SupportMeasure first = createMeasure("First", BigDecimal.ONE);
+        SupportMeasure second = createMeasure("Second", BigDecimal.TEN);
+        stubBaseDependencies(createRegion(), first);
+        when(supportMeasureRepository.findAll()).thenReturn(List.of(first, second));
+        List<UUID> ids = List.of(first.getSupportId(), second.getSupportId());
+        SupportRule required = rule(first, dictionary(UUID.randomUUID(), "EQUALS"),
+                "child.grade", "NUMBER", null, null, "3", 1, true, null);
+        when(supportRuleRepository.findForMatching(ids)).thenReturn(List.of(required));
+
+        var result = service.search(baseRequest()).getMeasures();
+        assertEquals(1, result.size());
+        assertEquals(second.getSupportId(), result.getFirst().getSupportId());
+        org.mockito.Mockito.verify(supportRuleRepository).findForMatching(ids);
+    }
+
+    @Test
+    void lowerGroupNumberTakesPriorityWhenBothMatch() {
+        SupportMeasure measure = createMeasure("Priority", BigDecimal.ZERO);
+        stubBaseDependencies(createRegion(), measure);
+        DictionaryValue equals = dictionary(UUID.randomUUID(), "EQUALS");
+        SupportRule first = rule(measure, equals, "injury", "BOOLEAN",
+                null, null, "false", 1, true, BigDecimal.TEN);
+        SupportRule later = rule(measure, equals, "injury", "BOOLEAN",
+                null, null, "false", 16, true, BigDecimal.ONE);
+        when(supportRuleRepository.findForMatching(List.of(measure.getSupportId())))
+                .thenReturn(List.of(first, later));
+
+        assertEquals(BigDecimal.TEN, service.search(baseRequest()).getMeasures().getFirst().getAmount());
     }
 
     private void stubBaseDependencies(

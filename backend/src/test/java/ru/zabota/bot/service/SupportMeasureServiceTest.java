@@ -8,11 +8,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import ru.zabota.bot.dto.support.SupportMeasureRequest;
 import ru.zabota.bot.dto.support.SupportMeasureResponse;
 import ru.zabota.bot.entity.DictionaryValue;
+import ru.zabota.bot.entity.Npa;
 import ru.zabota.bot.entity.SupportMeasure;
+import ru.zabota.bot.entity.SupportNpa;
+import ru.zabota.bot.entity.id.SupportNpaId;
 import ru.zabota.bot.exception.ResourceNotFoundException;
 import ru.zabota.bot.mapper.SupportMeasureMapper;
 import ru.zabota.bot.repository.DictionaryValueRepository;
 import ru.zabota.bot.repository.SupportMeasureRepository;
+import ru.zabota.bot.repository.SupportNpaRepository;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -52,6 +56,9 @@ class SupportMeasureServiceTest {
 
     @Mock
     private SupportMeasureMapper supportMeasureMapper;
+
+    @Mock
+    private SupportNpaRepository supportNpaRepository;
 
     @InjectMocks
     private SupportMeasureService supportMeasureService;
@@ -154,7 +161,7 @@ class SupportMeasureServiceTest {
         when(supportMeasureRepository.save(supportMeasure))
                 .thenReturn(supportMeasure);
 
-        when(supportMeasureMapper.toResponse(supportMeasure))
+        when(supportMeasureMapper.toResponse(supportMeasure, List.of()))
                 .thenReturn(expected);
 
         SupportMeasureResponse result =
@@ -166,7 +173,7 @@ class SupportMeasureServiceTest {
                 .save(supportMeasure);
 
         verify(supportMeasureMapper)
-                .toResponse(supportMeasure);
+                .toResponse(supportMeasure, List.of());
     }
 
     @Test
@@ -245,7 +252,7 @@ class SupportMeasureServiceTest {
         when(supportMeasureRepository.save(supportMeasure))
                 .thenReturn(supportMeasure);
 
-        when(supportMeasureMapper.toResponse(supportMeasure))
+        when(supportMeasureMapper.toResponse(supportMeasure, List.of()))
                 .thenReturn(expected);
 
         SupportMeasureResponse result =
@@ -299,7 +306,7 @@ class SupportMeasureServiceTest {
         when(supportMeasureRepository.findById(id))
                 .thenReturn(Optional.of(supportMeasure));
 
-        when(supportMeasureMapper.toResponse(supportMeasure))
+        when(supportMeasureMapper.toResponse(supportMeasure, List.of()))
                 .thenReturn(expected);
 
         SupportMeasureResponse result =
@@ -311,7 +318,7 @@ class SupportMeasureServiceTest {
                 .findById(id);
 
         verify(supportMeasureMapper)
-                .toResponse(supportMeasure);
+                .toResponse(supportMeasure, List.of());
     }
 
     @Test
@@ -330,9 +337,7 @@ class SupportMeasureServiceTest {
                 .findById(id);
 
         verify(supportMeasureMapper, never())
-                .toResponse(
-                        org.mockito.ArgumentMatchers.any()
-                );
+                .toResponse(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyList());
     }
 
     @Test
@@ -343,6 +348,9 @@ class SupportMeasureServiceTest {
         SupportMeasure second =
                 new SupportMeasure();
 
+        first.setSupportId(UUID.randomUUID());
+        second.setSupportId(UUID.randomUUID());
+
         SupportMeasureResponse firstResponse =
                 createResponse(UUID.randomUUID());
 
@@ -352,15 +360,22 @@ class SupportMeasureServiceTest {
         when(supportMeasureRepository.findAll())
                 .thenReturn(List.of(first, second));
 
-        when(supportMeasureMapper.toResponse(first))
+        Npa document = new Npa();
+        SupportNpa link = new SupportNpa();
+        link.setId(new SupportNpaId(first.getSupportId(), UUID.randomUUID()));
+        link.setNpa(document);
+        when(supportNpaRepository.findAll()).thenReturn(List.of(link));
+
+        when(supportMeasureMapper.toResponse(first, List.of(document)))
                 .thenReturn(firstResponse);
 
-        when(supportMeasureMapper.toResponse(second))
+        when(supportMeasureMapper.toResponse(second, List.of()))
                 .thenReturn(secondResponse);
 
         List<SupportMeasureResponse> result =
                 supportMeasureService.getAll();
 
+        verify(supportNpaRepository).findAll();
         assertEquals(2, result.size());
         assertEquals(firstResponse, result.get(0));
         assertEquals(secondResponse, result.get(1));
@@ -369,10 +384,10 @@ class SupportMeasureServiceTest {
                 .findAll();
 
         verify(supportMeasureMapper)
-                .toResponse(first);
+                .toResponse(first, List.of(document));
 
         verify(supportMeasureMapper)
-                .toResponse(second);
+                .toResponse(second, List.of());
     }
 
     @Test
@@ -468,7 +483,7 @@ class SupportMeasureServiceTest {
         when(supportMeasureRepository.save(supportMeasure))
                 .thenReturn(supportMeasure);
 
-        when(supportMeasureMapper.toResponse(supportMeasure))
+        when(supportMeasureMapper.toResponse(supportMeasure, List.of()))
                 .thenReturn(expected);
 
         SupportMeasureResponse result =
@@ -495,7 +510,7 @@ class SupportMeasureServiceTest {
                 .save(supportMeasure);
 
         verify(supportMeasureMapper)
-                .toResponse(supportMeasure);
+                .toResponse(supportMeasure, List.of());
     }
 
     @Test
